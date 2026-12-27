@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>для тебя, Варя:</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 50% 42%, #240711 0%, #120308 55%, #080104 100%);
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 14px 18px;
+      user-select: none;
+    }
+    .title {
+      font-size: 21px;
+      font-weight: 500;
+      letter-spacing: 0.4px;
+      color: #f7dce4;
+      text-shadow: 0 0 14px rgba(255, 80, 130, 0.55);
+      z-index: 2;
+      margin-top: 6px;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .editor {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 410px;
+      background: rgba(16, 12, 18, 0.86);
+      border: 1px solid rgba(255, 120, 160, 0.18);
+      border-radius: 14px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+    .editor-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 9px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 12px;
+      color: #9e95a3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .dots {
+      position: absolute;
+      left: 12px;
+      display: flex;
+      gap: 6px;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.r { background: #ff5f56; }
+    .dot.y { background: #ffbd2e; }
+    .dot.g { background: #27c93f; }
+    .code-box {
+      padding: 10px 12px;
+      height: 126px;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #d6cedb;
+      white-space: pre;
+    }
+    .kw { color: #ff79c6; }
+    .fn { color: #8be9fd; }
+    .str { color: #f1fa8c; }
+    .num { color: #bd93f9; }
+    .ln { color: #5c5366; display: inline-block; width: 22px; }
+  </style>
+</head>
+<body>
+  <div class="title">для тебя, Варя:</div>
+  <canvas id="c"></canvas>
+
+  <div class="editor">
+    <div class="editor-bar">
+      <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+      <span>bloom.py — main()</span>
+    </div>
+    <div class="code-box" id="codeBox"></div>
+  </div>
+
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+    }
+
+    const codeLines = [
+      '<span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):',
+      '    k, length = LAYERS[layer]',
+      '    phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span>',
+      '    tilt = mix(<span class="num">0.06</span>, <span class="num">0.30</span> + layer * <span class="num">0.21</span>, ease(bloom))',
+      '    a = tilt + curl(layer, bloom) * u * u',
+      '    width = length * math.sin(math.pi * u) ** <span class="num">0.75</span>',
+      '    <span class="kw">return</span> rotate(phi, along(u * length, a), v * width)',
+      '',
+      '<span class="kw">def</span> <span class="fn">shade</span>(normal, light=(-<span class="num">0.45</span>, -<span class="num">0.70</span>, <span class="num">0.55</span>)):',
+      '    diffuse = max(<span class="num">0.0</span>, dot(normal, light))',
+      '    rim = (<span class="num">1</span> - abs(normal.y)) ** <span class="num">2</span> * <span class="num">0.35</span>','    <span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim',
+      '',
+      '<span class="kw">def</span> <span class="fn">render</span>(screen, t):',
+      '    bloom = ease((t - <span class="num">0.7</span>) / <span class="num">4.3</span>)',
+      '    zbuf = [[math.inf] * screen.cols <span class="kw">for</span> _ <span class="kw">in</span> range(screen.rows)]',
+      '    <span class="kw">for</span> layer, (k, _) <span class="kw">in</span> enumerate(LAYERS):',
+      '        <span class="kw">for</span> i <span class="kw">in</span> range(k):',
+      '            <span class="kw">for</span> u, v <span class="kw">in</span> grid(<span class="num">16</span>, <span class="num">13</span>):',
+      '                p, n = petal(layer, i, u, v, bloom), normal',
+      '                x, y, depth = project(p, yaw=t * <span class="num">0.45</span>)',
+      '                <span class="kw">if</span> depth &lt; zbuf[y][x]:',
+      '                    zbuf[y][x] = depth',
+      '                    ch = WORD[(x + y * <span class="num">3</span>) % len(WORD)]',
+      '                    screen.put(x, y, ch, pink(shade(n), u))',
+      '    screen.glow(radius=<span class="num">5</span>, strength=<span class="num">0.55</span>)',
+      '',
+      '<span class="kw">def</span> <span class="fn">dissolve</span>(screen, t):',
+      '    <span class="kw">for</span> p <span class="kw">in</span> screen.particles():',
+      '        p.vx += <span class="num">60</span> * dt',
+      '        p.x += p.vx * dt',
+      '        p.y += math.sin(t * <span class="num">3</span> + p.phase) * <span class="num">18</span> * dt',
+      '        p.fade(<span class="num">1.7</span>)',
+      '',
+      '<span class="kw">def</span> <span class="fn">main</span>():',
+      '    screen = Screen(title=<span class="str">"для тебя, Варя:"</span>)',
+      '    <span class="kw">while</span> screen.open:',
+      '        t = screen.time % <span class="num">15</span>',
+      '        render(screen, t) <span class="kw">if</span> t &lt; <span class="num">10.6</span> <span class="kw">else</span> dissolve(screen, t)',
+      '        screen.flip(fps=<span class="num">60</span>)',
+      '',
+      '<span class="kw">if</span> name == <span class="str">"__main__"</span>:',
+      '    main()'
+    ];
+
+    const codeBox = document.getElementById('codeBox');
+    codeBox.innerHTML = codeLines.map((line, idx) =>
+      <div><span class="ln">${String(idx + 1).padStart(2, ' ')}</span>${line}</div>
+    ).join('');
+
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    let W, H, cols, rows, cellW, cellH;
+
+    const WORD = "ВАРЯ•";
+    const LAYERS = [
+      [5, 0.34],
+      [7, 0.50],
+      [9, 0.68],
+      [11, 0.86],
+      [13, 1.04],
+      [15, 1.22]
+    ];
+
+    const bokeh = Array.from({ length: 24 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 8 + Math.random() * 24,
+      a: 0.04 + Math.random() * 0.08,
+      sp: 0.015 + Math.random() * 0.025,
+      ph: Math.random() * Math.PI * 2
+    }));
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cellW = W < 450 ? 7.2 : 8.5;
+      cellH = W < 450 ? 9.2 : 10.8;
+      cols = Math.floor(W / cellW);
+      rows = Math.floor(H / cellH);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function ease(x) {
+      x = Math.max(0, Math.min(1, x));
+      return x * x * (3 - 2 * x);
+    }
+
+    function mix(a, b, t) { return a + (b - a) * t; }
+
+    let particles = [];
+    let wasDissolving = false;
+    let startTime = performance.now();
+
+    function buildFrame(t) {
+      const bloom = ease((t - 0.5) / 4.2);
+      const yaw = t * 0.55;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const pitch = 0.58;
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);const zbuf = new Float32Array(cols * rows);
+      zbuf.fill(1e9);
+      const cells = new Array(cols * rows).fill(null);
+
+      const cx = cols * 0.5;
+      const cy = rows * 0.43;
+      const scale = Math.min(cols, rows * 1.15) * 0.36;
+
+      for (let l = 0; l < LAYERS.length; l++) {
+        const [k, length] = LAYERS[l];
+        const layerBloom = ease((bloom * 1.25) - l * 0.07);
+        for (let i = 0; i < k; i++) {
+          const phi = (2 * Math.PI * i) / k + l * 0.42;
+          const cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
+          const tilt = mix(0.08, 0.28 + l * 0.20, layerBloom);
+          const curl = mix(0.45, 0.22 + l * 0.05, layerBloom);
+
+          for (let iu = 0; iu <= 16; iu++) {
+            const u = iu / 16;
+            const along = u * length;
+            const width = length * Math.pow(Math.sin(Math.PI * u), 0.72) * 0.62;
+            const a = tilt + curl * u * u;
+            const rLocal = along * Math.sin(a);
+            const yLocal = -along * Math.cos(a) + l * 0.045;
+
+            for (let iv = -6; iv <= 6; iv++) {
+              const v = iv / 6;
+              const cup = (1 - v * v) * 0.08 * Math.sin(Math.PI * u);
+              const rad = rLocal + cup;
+              const tang = v * width;
+
+              const wx = rad * cosPhi - tang * sinPhi;
+              const wz = rad * sinPhi + tang * cosPhi;
+              const wy = yLocal - (1 - v * v) * 0.05 * u;
+
+              const rx = wx * cosY - wz * sinY;
+              const rz = wx * sinY + wz * cosY;
+              const ry = wy * cosP - rz * sinP;
+              const depth = wy * sinP + rz * cosP;
+
+              const sx = Math.round(cx + rx * scale * 1.22);
+              const sy = Math.round(cy + ry * scale * 0.96);
+
+              if (sx >= 1 && sx < cols - 1 && sy >= 2 && sy < rows - 2) {
+                const idx = sy * cols + sx;
+                if (depth < zbuf[idx]) {
+                  zbuf[idx] = depth;
+                  const nx = cosPhi * Math.cos(a);
+                  const ny = -Math.sin(a);
+                  const nz = sinPhi * Math.cos(a);
+                  const rnx = nx * cosY - nz * sinY;
+                  const rnz = nx * sinY + nz * cosY;
+                  const diff = Math.max(0, rnx * -0.45 + ny * -0.65 + rnz * 0.6);
+                  const rim = Math.pow(1 - Math.abs(ny), 2) * 0.35;
+                  const shade = Math.min(1, 0.14 + 0.76 * diff + rim + u * 0.12);
+                  const ch = WORD[(sx + sy * 3 + l) % WORD.length];
+                  cells[idx] = { sx, sy, ch, shade, u };
+                }
+              }
+            }
+          }
+        }
+      }
+      return cells;
+    }
+
+    function draw(now) {
+      const elapsed = (now - startTime) / 1000;
+      const t = elapsed % 15.0;
+
+      const scrollLine = Math.min(codeLines.length - 7, Math.floor((t / 15.0) * (codeLines.length - 5)));
+      codeBox.scrollTop = scrollLine * 16.5;
+
+      ctx.clearRect(0, 0, W, H);
+
+      for (const b of bokeh) {
+        const bx = ((b.x + elapsed * b.sp * 0.3) % 1) * W;
+        const by = ((b.y - elapsed * b.sp * 0.4 + 10) % 1) * H;
+        const alpha = b.a * (0.7 + 0.3 * Math.sin(elapsed * 1.5 + b.ph));
+        const grad = ctx.createRadialGradient(bx, by, 0, bx, by, b.r);
+        grad.addColorStop(0, `rgba(255, 95, 145, ${alpha})`);
+        grad.addColorStop(1, 'rgba(255, 95, 145, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(bx, by, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.font = bold ${Math.floor(cellH * 0.92)}px ui-monospace, Consolas, monospace;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (t < 10.6) {
+        wasDissolving = false;
+        const cells = buildFrame(t);
+        ctx.shadowColor = 'rgba(255, 45, 95, 0.75)';
+        ctx.shadowBlur = 7;
+
+        for (let i = 0; i < cells.length; i++) {
+          const c = cells[i];
+          if (!c) continue;
+          const r = Math.round(135 + 120 * c.shade);
+          const g = Math.round(14 + 85 * Math.pow(c.shade, 1.7) + 25 * c.u);
+          const b = Math.round(45 + 95 * Math.pow(c.shade, 1.6) + 30 * c.u);
+          ctx.fillStyle = rgb(${r},${g},${b});
+          ctx.fillText(c.ch, c.sx * cellW, c.sy * cellH);
+        }
+        ctx.shadowBlur = 0;
+      } else {
+        if (!wasDissolving) {
+          wasDissolving = true;
+          const cells = buildFrame(10.58);
+          particles = [];
+          for (let i = 0; i < cells.length; i++) {
+            const c = cells[i];
+            if (!c || Math.random() > 0.65) continue;
+            particles.push({
+              x: c.sx * cellW,
+              y: c.sy * cellH,
+              vx: 25 + Math.random() * 110 + (c.sx - cols * 0.5) * 1.4,
+              vy: (Math.random() - 0.55) * 45,
+              phase: Math.random() * Math.PI * 2,
+              ch: c.ch,
+              shade: c.shade,
+              life: 1.0,
+              decay: 0.24 + Math.random() * 0.22
+            });
+          }
+        }
+
+        const dt = 0.016;
+        ctx.shadowColor = 'rgba(255, 70, 120, 0.8)';
+        ctx.shadowBlur = 8;
+        for (const p of particles) {
+          if (p.life <= 0) continue;
+          p.vx += 55 * dt;
+          p.x += p.vx * dt;
+          p.y += (p.vy + Math.sin(t * 4 + p.phase) * 26) * dt;
+          p.life -= p.decay * dt;
+          if (p.life > 0) {
+            const r = Math.round(180 + 75 * p.shade);
+            const g = Math.round(40 + 95 * p.shade);
+            const b = Math.round(75 + 95 * p.shade);
+            ctx.fillStyle = rgba(${r},${g},${b},${Math.max(0, p.life)});
+            ctx.fillText(p.ch, p.x, p.y);
+          }
+        }
+        ctx.shadowBlur = 0;
+      }
+
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
