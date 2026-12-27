@@ -142,11 +142,14 @@
       '',
       '<span class="kw">if</span> name == <span class="str">"__main__"</span>:',
       '    main()'
-    ];
-
+    ]; 
+   const codeBox = document.getElementById('codeBox');
     const codeBox = document.getElementById('codeBox');
+codeBox.innerHTML = codeLines.map((line, idx) =>
+  '<div><span class="ln">' + String(idx + 1).padStart(2, ' ') + '</span>' + line + '</div>'
+).join('');
     codeBox.innerHTML = codeLines.map((line, idx) =>
-      <div><span class="ln">${String(idx + 1).padStart(2, ' ')}</span>${line}</div>
+    <div><span class="ln">${String(idx + 1).padStart(2, ' ')}</span>${line}</div>
     ).join('');
 
     const canvas = document.getElementById('c');
