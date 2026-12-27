@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>для тебя, Варя:</title>
-  <script src="https://telegram.org"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -100,12 +99,7 @@
   </div>
 
   <script>
-    if (window.Telegram && window.Telegram.WebApp) {
-      window.Telegram.WebApp.ready();
-      window.Telegram.WebApp.expand();
-    }
-
-    const codeLines = [
+  const codeLines = [
       '<span class="kw">def</span> <span class="fn">petal</span>(layer, i, u, v, bloom):',
       '    k, length = LAYERS[layer]',
       '    phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span>',
